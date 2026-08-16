@@ -1,0 +1,13 @@
+model = "qwen3.8-27b"
+model_provider = "vllm"
+model_context_window = 65536
+model_supports_reasoning_summaries = false
+
+[model_providers.vllm]
+name = "Local vLLM Metal"
+env_key = "VLLM_API_KEY"
+base_url = "http://127.0.0.1:8000/v1"
+wire_api = "responses"
+request_max_retries = 1
+stream_max_retries = 1
+stream_idle_timeout_ms = 600000

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Run Qwen3.8 with vLLM Metal"
+  short_description: "Serve and test Qwen3.8 locally on Apple Silicon"
+  default_prompt: "Use $run-qwen38-vllm-metal to configure and verify Qwen3.8 with vLLM Metal and my coding harness."

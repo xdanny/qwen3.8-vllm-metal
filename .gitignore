@@ -1,0 +1,6 @@
+.DS_Store
+.runtime/
+artifacts/*.json
+artifacts/*.log
+artifacts/*.txt
+!artifacts/.gitkeep
