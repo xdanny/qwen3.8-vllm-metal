@@ -44,10 +44,11 @@ Pin the model and installer revisions before publishing benchmark numbers. Separ
 Run the checked-in probe with:
 
 ```bash
-./scripts/benchmark.py --warmups 1 --runs 3
+./scripts/benchmark.py --label sequential --warmups 1 --runs 3
+./scripts/benchmark.py --label concurrent-4 --warmups 1 --runs 8 --concurrency 4
 ```
 
-It reports end-to-end non-streaming latency and output-token throughput as JSON. Save a result deliberately under `artifacts/`; generated artifacts are ignored by default so a machine-specific result is not mistaken for a portable guarantee. The probe does not measure time to first token.
+It reports end-to-end non-streaming latency, per-request completion-token rate, and aggregate output-token throughput as JSON. `--prompt-repeat` expands the stable prompt for prefill comparisons. It sends temperature 0, top-p 1, and seed 0, and every published comparison should use a fixed output limit with `finish_reason=length`. Save a result deliberately under `artifacts/`; generated artifacts are ignored by default so a machine-specific result is not mistaken for a portable guarantee. The probe does not measure time to first token or task quality.
 
 ## What this is not
 

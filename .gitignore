@@ -1,5 +1,14 @@
 .DS_Store
 .runtime/
+.cache/
+.hf_home/
+model-cache/
+models/
+*.safetensors
+*.gguf
+*.bin
+*.pt
+*.pth
 artifacts/*.json
 artifacts/*.log
 artifacts/*.txt

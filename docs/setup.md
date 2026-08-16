@@ -29,6 +29,16 @@ VLLM_METAL_INSTALL_URL=https://raw.githubusercontent.com/vllm-project/vllm-metal
 
 The first start downloads `mlx-community/Qwen3.8-27B-4bit`. Its model revision at tutorial creation was `3e6447f082e89cc7f0bc6e5441afd38dfce760ff`; pin that revision when publishing benchmark numbers.
 
+To download before starting the server, use the Hugging Face client installed in the vLLM Metal environment:
+
+```bash
+~/.venv-vllm-metal/bin/hf download \
+  mlx-community/Qwen3.8-27B-4bit \
+  --revision 3e6447f082e89cc7f0bc6e5441afd38dfce760ff
+```
+
+Do not add `--local-dir` inside this repository. With no local directory, Hugging Face stores the files in its normal user cache (normally `~/.cache/huggingface/hub`), outside Git. The command prints the resolved snapshot path when complete.
+
 If the Xet-backed transfer stalls, use the documented HTTP fallback in [troubleshooting](troubleshooting.md#first-model-download-stops-changing).
 
 Wait for the server to listen on `127.0.0.1:8000`. From a second terminal run `./scripts/smoke-api.sh`. It verifies the advertised model ID, a parsed function call, and three protocol surfaces:
@@ -41,7 +51,7 @@ Only after all three pass should you test the harnesses.
 
 ## 4. Move to balanced
 
-Stop the smoke server with Ctrl-C, then run `./scripts/serve.sh balanced`. The balanced profile reserves 64K context, admits four sequences, and caps batched tokens at 8192. Those are bounded starting values for this 64 GB Mac, not a universal optimum.
+Stop the smoke server with Ctrl-C, then run `./scripts/serve.sh balanced`. The balanced profile exposes 64K context, admits four sequences, caps batched tokens at 8192, and uses 0.75 memory utilization. Those values were selected from the local measurements in the results document; they remain workload- and machine-specific.
 
 ## 5. Keep the endpoint local
 

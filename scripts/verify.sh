@@ -31,6 +31,20 @@ if missing:
 print("PASS  required documentation")
 PY
 
+python3 - <<'PY'
+from pathlib import Path
+import subprocess
+
+blocked = {".bin", ".gguf", ".pt", ".pth", ".safetensors"}
+tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+tracked = [Path(path) for path in tracked if path]
+weights = [str(path) for path in tracked if path.suffix.lower() in blocked]
+oversized = [str(path) for path in tracked if path.is_file() and path.stat().st_size > 5 * 1024 * 1024]
+if weights or oversized:
+    raise SystemExit(f"repository must not track model/cache artifacts: weights={weights}, oversized={oversized}")
+print("PASS  no tracked model weights or oversized cache artifacts")
+PY
+
 python3 scripts/validate-skill.py skills/run-qwen38-vllm-metal
 
 if curl --silent --fail "${VLLM_BASE_URL:-http://127.0.0.1:8000}/health" >/dev/null 2>&1; then

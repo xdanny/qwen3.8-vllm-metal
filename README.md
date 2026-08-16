@@ -77,10 +77,10 @@ Pass a one-shot prompt instead of opening an interactive session:
 Select a profile with `./scripts/serve.sh long`. Override one value without editing files:
 
 ```bash
-MAX_MODEL_LEN=49152 GPU_MEMORY_UTILIZATION=0.88 ./scripts/serve.sh balanced
+MAX_MODEL_LEN=49152 MAX_NUM_SEQS=2 GPU_MEMORY_UTILIZATION=0.75 ./scripts/serve.sh balanced
 ```
 
-Read [docs/tuning.md](docs/tuning.md) before raising context or concurrency. Maximum context is a reservation and scheduling decision, not a quality knob.
+Read [docs/tuning.md](docs/tuning.md) before raising context or concurrency. The 64 GB defaults are measured workload choices, not universal optima. Maximum context and KV capacity are admission decisions, not quality knobs.
 
 ## Documentation
 
@@ -113,6 +113,7 @@ The same skill works with Claude Code and OpenCode. See [docs/skill.md](docs/ski
 
 - The server binds to `127.0.0.1` by default.
 - Placeholder API keys are only for the local unauthenticated endpoint.
+- Model caches and common weight formats are ignored; the repository publishes model IDs, revisions, and download instructions only.
 - Harness wrappers use repository-local configuration and do not overwrite global settings.
 - Tool execution remains governed by each harness. Keep sandboxing and approvals enabled.
 - Verification distinguishes static, API, harness, and agentic-task evidence. A skipped live check is not a pass.

@@ -23,7 +23,7 @@ case "$profile" in
     default_context=65536
     default_sequences=4
     default_batch_tokens=8192
-    default_memory=0.85
+    default_memory=0.75
     ;;
   long)
     default_model=mlx-community/Qwen3.8-27B-4bit
@@ -31,15 +31,15 @@ case "$profile" in
     default_context=131072
     default_sequences=2
     default_batch_tokens=4096
-    default_memory=0.90
+    default_memory=0.75
     ;;
   throughput)
     default_model=mlx-community/Qwen3.8-27B-4bit
     default_revision=3e6447f082e89cc7f0bc6e5441afd38dfce760ff
     default_context=32768
     default_sequences=8
-    default_batch_tokens=16384
-    default_memory=0.90
+    default_batch_tokens=8192
+    default_memory=0.75
     ;;
   quality)
     default_model=mlx-community/Qwen3.8-27B-8bit

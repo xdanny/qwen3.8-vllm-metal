@@ -21,7 +21,9 @@ Checked 2026-08-16.
 ## Community boundary evidence
 
 - [vLLM Metal issue #398](https://github.com/vllm-project/vllm-metal/issues/398): 27B-class models exhausting a 32 GB M1 Max budget. Memory boundary evidence, not a benchmark.
+- [vLLM Metal issue #420](https://github.com/vllm-project/vllm-metal/issues/420): upstream benchmark command shape using a bounded memory fraction, two sequences, 1024 batched tokens, and vLLM generation defaults. A reproducibility reference, not settings copied unchanged here.
 - [vLLM Metal issue #479](https://github.com/vllm-project/vllm-metal/issues/479): a 5-bit Qwen3.6 27B workload with a 90K limit on 36 GB and a reported capacity-wait livelock. Evidence that aggressive context can run and can fail operationally.
+- [vLLM Metal issue #482](https://github.com/vllm-project/vllm-metal/issues/482): draft-model speculative decoding was slower in the reported Metal probes, while n-gram drafting helped some repeated greedy workloads. Evidence for leaving speculation opt-in.
 
 ## Local evidence policy
 

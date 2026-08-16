@@ -33,13 +33,23 @@ Use `./scripts/serve.sh quality` for an 8-bit paired comparison. Compare task su
 
 ## Profile rationale
 
-| Profile | Rationale |
-| --- | --- |
-| `smoke` | 8K, two sequences, and 0.75 utilization leave generous first-load headroom. |
-| `balanced` | 64K and four sequences fit normal agent work on this 64 GB host while retaining OS headroom. |
-| `long` | 128K with two sequences trades concurrency for repository-scale context. |
-| `throughput` | 32K with eight sequences favors several shorter independent calls. |
-| `quality` | 8-bit at 16K and two sequences constrains the larger checkpoint for paired evaluation. |
+| Profile | Context | Sequences | Batch tokens | Memory | Rationale |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `smoke` | 8K | 2 | 4096 | 0.75 | Small first-load and API proof. |
+| `balanced` | 64K | 4 | 8192 | 0.75 | Lowest tested round memory fraction that retained capacity for four full contexts, with about 8.9 GB reported Metal headroom. |
+| `long` | 128K | 2 | 4096 | 0.75 | Startup-proven repository-scale ceiling with lower concurrency; full 128K execution is not yet benchmarked. |
+| `throughput` | 32K | 8 | 8192 | 0.75 | Startup capacity for 8.87 full contexts and measured short-request aggregate throughput. |
+| `quality` | 16K | 2 | 4096 | 0.82 | Unverified 8-bit comparison profile; do not treat it as tuned. |
+
+### Why 0.75 and 8192 are the 64 GB defaults
+
+On the measured host, `balanced` at 0.75 allocated 20.51 GB to paged KV, exposed 300,561 vLLM cache tokens, and reported 4.59x theoretical concurrency at the full 65,536-token ceiling. Four full requests require 262,144 tokens, leaving a capacity cushion without the earlier 0.85 profile's roughly 3.1 GB remaining Metal memory.
+
+For four concurrent requests with 2,483 prompt tokens and 64 output tokens each, 8192 batched tokens completed in 31.015 seconds versus 31.665 seconds with 4096: about 2% faster in this small probe. The smaller batch allocated more KV, but the 8192 setting already covered the profile's four full contexts.
+
+For the eight-sequence profile, 16,384 batched tokens increased temporary overhead to 17.84 GB and reduced reported cache capacity to 117,236 tokens, only 3.58 full 32K contexts. Reducing the batch to 8192 restored 290,542 reported cache tokens (8.87 full contexts) and slightly improved the short eight-request probe. Larger prefill batches are therefore not free on unified memory.
+
+`--gpu-memory-utilization` sets a budget; raising it does not make matrix operations faster. Use the lowest setting that admits the required context and concurrency. Re-measure after changing the model, vLLM Metal revision, macOS version, or available memory.
 
 On 32 GB, begin below the supplied balanced settings. Community issue evidence shows 27B-class MLX models can fail even at short context when weights and overhead exhaust the Metal budget. Lower context, sequences, and batch size before raising memory utilization.
 
@@ -62,6 +72,19 @@ For a controlled repeat-heavy temperature-zero comparison, append:
 
 Compare against a separate baseline server process. N-gram drafting can help code completion and structured agent loops, but may add little to free-form text.
 
-## Sampling and reasoning labels
+## Sampling settings: performance versus agent quality
 
-Keep server defaults neutral and set temperature/output limits per task. Do not claim that a Codex `model_reasoning_effort` value changes Qwen decoding unless request logs prove a supported field reached the server and affected generation. Harness metadata and provider controls are different layers.
+Use two distinct protocols:
+
+| Purpose | Temperature | Top-p | Seed | Output limit | Interpretation |
+| --- | ---: | ---: | ---: | --- | --- |
+| Reproducible performance | 0 | 1 | 0 | Fixed; require `finish_reason=length` | Minimizes sampling variance and makes token counts comparable. It does not measure answer quality. |
+| Agent/task evaluation | Checkpoint defaults: 1.0 | Checkpoint default: 0.95 | Record it | Task-appropriate | Compare task success, tool validity, and repetitions across several seeds. The checkpoint also supplies `top_k=20`. |
+
+The server reports that the checkpoint's `generation_config.json` overrides vLLM defaults with temperature 1.0, top-k 20, and top-p 0.95. That is the model publisher's default, not a proven optimum for Codex, Claude Code, or OpenCode. The benchmark script sends greedy values explicitly. If using another benchmark client, either pass the same values per request or launch with `--generation-config vllm`; record which policy was used.
+
+Sampling does not change the KV bytes per cached token. Prompt length, generated length, and the number of active sequences determine how much of the cache a run consumes.
+
+## Reasoning labels
+
+Set temperature and output limits per task. Do not claim that a Codex `model_reasoning_effort` value changes Qwen decoding unless request logs prove a supported field reached the server and affected generation. Harness metadata and provider controls are different layers.
