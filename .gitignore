@@ -9,7 +9,3 @@ models/
 *.bin
 *.pt
 *.pth
-artifacts/*.json
-artifacts/*.log
-artifacts/*.txt
-!artifacts/.gitkeep

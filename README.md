@@ -1,123 +1,106 @@
-# Qwen3.8 27B on a Mac with vLLM Metal
+# Qwen3.8 27B 4-bit on a Mac
 
-A reproducible starter project for serving `mlx-community/Qwen3.8-27B-4bit` on Apple Silicon and using the same local model from Codex CLI, Claude Code, and OpenCode.
+Serve `mlx-community/Qwen3.8-27B-4bit` with vLLM Metal, then connect Codex, Claude Code, or OpenCode.
 
-The defaults target a 64 GB Apple Silicon Mac. The 4-bit checkpoint leaves substantially more unified memory for KV cache, long agent sessions, concurrent requests, and macOS than the upstream project's published 8-bit example. A quality-first 8-bit profile remains available for comparison.
+Tested on an M5 Pro Mac with 64 GB unified memory. The model, APIs, tool parser, all three harnesses, and every server profile below have started successfully. The 256K profile has startup/capacity proof, not a full 256K prompt run.
 
-> Status: The pinned 4-bit smoke and balanced profiles, direct APIs, parsed tool calls, and all three harnesses were locally verified on the documented M5 Pro/64 GB host. Qwen3.8 support is new, and this project does not claim that every harness feature is equivalent to its cloud-model backend.
+## Install
 
-This tutorial validates the text-and-tools path used by coding agents. vLLM Metal's automatic compatibility mode loads Qwen3.8's text backbone; it does not establish image-input support for this checkpoint.
+Requirements: Apple Silicon, macOS, native arm64 Python 3.12, and about 25 GB free disk space.
 
-## Why this setup
-
-The vLLM Metal maintainers list the Qwen3.8 family as supported and `mlx-community/Qwen3.8-27B-8bit` as their verified example. Their model matrix says other quantizations in a supported family generally work as well. This project uses the official MLX Community 4-bit conversion by default and proves it locally before calling it supported here.
-
-The server preserves vLLM Metal's hybrid SDPA + GDN path, paged attention, lazy GDN kernels, decode pipeline, and current prefix-cache behavior. Speculative decoding stays off by default because Metal only accelerates greedy speculative requests, while agent harnesses do not always use greedy sampling.
-
-## Quick start
-
-Requirements:
-
-- Apple Silicon Mac and macOS
-- native arm64 Python 3.12
-- about 25 GB free disk space for the environment and 4-bit model cache
-- 32 GB unified memory minimum; 64 GB recommended for the supplied balanced and long-context profiles
-
-Install vLLM Metal and inspect the machine:
+Install vLLM Metal with its official installer:
 
 ```bash
-make install
-make doctor
+curl -fsSL https://raw.githubusercontent.com/vllm-project/vllm-metal/main/install.sh | bash
 ```
 
-Start the small proof profile first:
+The first server start downloads the model. To download it ahead of time:
 
 ```bash
-./scripts/serve.sh smoke
+~/.venv-vllm-metal/bin/hf download \
+  mlx-community/Qwen3.8-27B-4bit \
+  --revision 3e6447f082e89cc7f0bc6e5441afd38dfce760ff
 ```
 
-The first launch downloads the model. In another terminal:
+This uses Hugging Face's normal user cache, usually `~/.cache/huggingface/hub`. Model files are not stored in this repository.
+
+## Start
+
+Choose the context size directly:
 
 ```bash
-make smoke
+./scripts/serve.sh 64k
 ```
 
-After it passes, restart with the balanced profile:
+| Profile | Context | Concurrent sequences | Batched tokens | Use |
+| --- | ---: | ---: | ---: | --- |
+| `8k` | 8,192 | 2 | 4,096 | Smoke test |
+| `32k` | 32,768 | 8 | 8,192 | Many shorter requests |
+| `64k` | 65,536 | 4 | 8,192 | Default for coding agents |
+| `128k` | 131,072 | 2 | 4,096 | Large repository context |
+| `256k` | 262,144 | 1 | 4,096 | Maximum model context |
+
+All profiles use `--gpu-memory-utilization 0.75`. On this Mac, 64K retained enough KV capacity for four full contexts with about 8.9 GB Metal headroom. The 256K profile reported a 365,295-token KV cache and about 8 GB headroom.
+
+Check the server:
 
 ```bash
-make serve
+curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/v1/models
 ```
 
-Try each harness:
+## Harnesses
+
+The example client configs assume the default 64K profile.
+
+### Codex
 
 ```bash
-./scripts/run-harness.sh codex
-./scripts/run-harness.sh claude
-./scripts/run-harness.sh opencode
+mkdir -p .runtime/codex
+cp examples/codex/config.toml .runtime/codex/config.toml
+CODEX_HOME="$PWD/.runtime/codex" VLLM_API_KEY=dummy codex
 ```
 
-Pass a one-shot prompt instead of opening an interactive session:
+Codex may warn that its internal model catalog does not know `qwen3.8-27b`; verify `/v1/models` and the server log rather than treating that metadata warning as a reroute.
+
+### Claude Code
 
 ```bash
-./scripts/run-harness.sh codex "Inspect this repository and summarize its safety boundaries."
-./scripts/run-harness.sh claude "Inspect this repository and summarize its safety boundaries."
-./scripts/run-harness.sh opencode "Inspect this repository and summarize its safety boundaries."
+./examples/claude-code/run.sh
 ```
 
-## Profiles
-
-| Profile | Checkpoint | Context | Sequences | Intended use |
-| --- | --- | ---: | ---: | --- |
-| `smoke` | 4-bit | 8K | 2 | First boot and compatibility checks |
-| `balanced` | 4-bit | 64K | 4 | Default agentic coding on this 64 GB Mac |
-| `long` | 4-bit | 128K | 2 | Large repository reading, lower concurrency |
-| `throughput` | 4-bit | 32K | 8 | Several shorter requests at once |
-| `quality` | 8-bit | 16K | 2 | Paired quality comparison, larger download |
-
-Select a profile with `./scripts/serve.sh long`. Override one value without editing files:
+### OpenCode
 
 ```bash
-MAX_MODEL_LEN=49152 MAX_NUM_SEQS=2 GPU_MEMORY_UTILIZATION=0.75 ./scripts/serve.sh balanced
+OPENCODE_CONFIG="$PWD/examples/opencode/opencode.json" \
+opencode "$PWD" --pure --model vllm/qwen3.8-27b
 ```
 
-Read [docs/tuning.md](docs/tuning.md) before raising context or concurrency. The 64 GB defaults are measured workload choices, not universal optima. Maximum context and KV capacity are admission decisions, not quality knobs.
+The examples use dummy credentials only because the server binds to `127.0.0.1` and has no API key.
 
-## Documentation
+## Settings used for measurements
 
-- [Installation and first launch](docs/setup.md)
-- [Memory and performance tuning](docs/tuning.md)
-- [Codex, Claude Code, and OpenCode](docs/harnesses.md)
-- [Install the portable Agent Skill](docs/skill.md)
-- [Verification and benchmark method](docs/verification.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Sources and evidence levels](docs/sources.md)
-- [Measured M5 Pro/64 GB result](docs/results/2026-08-16-m5-pro-64gb.md)
+For repeatable speed measurements use temperature `0`, top-p `1`, seed `0`, and a fixed output length with `finish_reason=length`.
 
-## Reusable skill
+The checkpoint's normal generation defaults are temperature `1.0`, top-p `0.95`, and top-k `20`. Those are model defaults, not proven best agent settings.
 
-The repository includes `skills/run-qwen38-vllm-metal`, an agent skill for diagnosing, serving, configuring, and verifying this stack. Install it into Codex with a symlink so repository updates remain visible:
+Measured short-request output rates on this Mac were 16.4 tokens/s for one request, 47.1 tokens/s for four concurrent requests, and 52.85 tokens/s for eight. A batched-token cap of 8,192 was about 2% faster than 4,096 in the tested four-request prefill workload. Raising it to 16,384 consumed much more temporary memory without improving the eight-request result.
+
+Prefix caching stays off for this hybrid GDN model. Speculative decoding stays off because its benefit is workload-dependent and it requires a separate greedy-only comparison.
+
+## Agent Skill
+
+The self-contained skill is in `skills/run-qwen38-vllm-metal`:
 
 ```bash
-ln -s "$(pwd)/skills/run-qwen38-vllm-metal" ~/.codex/skills/run-qwen38-vllm-metal
+ln -s "$PWD/skills/run-qwen38-vllm-metal" ~/.codex/skills/run-qwen38-vllm-metal
 ```
 
-Invoke it with:
+## Sources
 
-```text
-Use $run-qwen38-vllm-metal to start Qwen3.8 with the balanced profile and verify Codex.
-```
+- [vLLM Metal installation](https://docs.vllm.ai/projects/vllm-metal/en/latest/installation/)
+- [vLLM Metal configuration](https://docs.vllm.ai/projects/vllm-metal/en/latest/configuration/)
+- [Supported model matrix](https://github.com/vllm-project/vllm-metal/blob/main/docs/supported_models.md)
+- [Qwen3.8 27B 4-bit checkpoint](https://huggingface.co/mlx-community/Qwen3.8-27B-4bit)
 
-The same skill works with Claude Code and OpenCode. See [docs/skill.md](docs/skill.md) for their discovery paths and project-local options.
-
-## Safety boundaries
-
-- The server binds to `127.0.0.1` by default.
-- Placeholder API keys are only for the local unauthenticated endpoint.
-- Model caches and common weight formats are ignored; the repository publishes model IDs, revisions, and download instructions only.
-- Harness wrappers use repository-local configuration and do not overwrite global settings.
-- Tool execution remains governed by each harness. Keep sandboxing and approvals enabled.
-- Verification distinguishes static, API, harness, and agentic-task evidence. A skipped live check is not a pass.
-
-## License
-
-MIT. Model weights and dependencies retain their own licenses.
+MIT licensed. Model weights and dependencies retain their own licenses.

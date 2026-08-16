@@ -1,16 +1,14 @@
 name: verify
-
-on:
-  push:
-  pull_request:
-
+on: [push, pull_request]
 permissions:
   contents: read
-
 jobs:
   static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify scripts, examples, docs, and skill
-        run: ./scripts/verify.sh
+      - run: |
+          bash -n scripts/serve.sh examples/claude-code/run.sh
+          python3 -m json.tool examples/opencode/opencode.json >/dev/null
+          test -f skills/run-qwen38-vllm-metal/SKILL.md
+          ! git ls-files | grep -E '\.(bin|gguf|pt|pth|safetensors)$'

@@ -1,106 +1,45 @@
 #!/usr/bin/env bash
-
 set -euo pipefail
 
-profile="${1:-balanced}"
-served_name="${SERVED_MODEL_NAME:-qwen3.8-27b}"
-host="${VLLM_HOST:-127.0.0.1}"
-port="${VLLM_PORT:-8000}"
-vllm_bin="${VLLM_BIN:-$HOME/.venv-vllm-metal/bin/vllm}"
+profile="${1:-64k}"
 
 case "$profile" in
-  smoke)
-    default_model=mlx-community/Qwen3.8-27B-4bit
-    default_revision=3e6447f082e89cc7f0bc6e5441afd38dfce760ff
-    default_context=8192
-    default_sequences=2
-    default_batch_tokens=4096
-    default_memory=0.75
-    ;;
-  balanced)
-    default_model=mlx-community/Qwen3.8-27B-4bit
-    default_revision=3e6447f082e89cc7f0bc6e5441afd38dfce760ff
-    default_context=65536
-    default_sequences=4
-    default_batch_tokens=8192
-    default_memory=0.75
-    ;;
-  long)
-    default_model=mlx-community/Qwen3.8-27B-4bit
-    default_revision=3e6447f082e89cc7f0bc6e5441afd38dfce760ff
-    default_context=131072
-    default_sequences=2
-    default_batch_tokens=4096
-    default_memory=0.75
-    ;;
-  throughput)
-    default_model=mlx-community/Qwen3.8-27B-4bit
-    default_revision=3e6447f082e89cc7f0bc6e5441afd38dfce760ff
-    default_context=32768
-    default_sequences=8
-    default_batch_tokens=8192
-    default_memory=0.75
-    ;;
-  quality)
-    default_model=mlx-community/Qwen3.8-27B-8bit
-    default_revision=
-    default_context=16384
-    default_sequences=2
-    default_batch_tokens=4096
-    default_memory=0.82
-    ;;
+  8k)   context=8192;   sequences=2; batch=4096 ;;
+  32k)  context=32768;  sequences=8; batch=8192 ;;
+  64k)  context=65536;  sequences=4; batch=8192 ;;
+  128k) context=131072; sequences=2; batch=4096 ;;
+  256k) context=262144; sequences=1; batch=4096 ;;
   *)
-    echo "Unknown profile: $profile (expected smoke, balanced, long, throughput, or quality)" >&2
+    echo "Usage: $0 {8k|32k|64k|128k|256k}" >&2
     exit 2
     ;;
 esac
 
-model_id="${MODEL_ID:-$default_model}"
-model_revision="${MODEL_REVISION:-$default_revision}"
-max_model_len="${MAX_MODEL_LEN:-$default_context}"
-max_num_seqs="${MAX_NUM_SEQS:-$default_sequences}"
-max_num_batched_tokens="${MAX_NUM_BATCHED_TOKENS:-$default_batch_tokens}"
-gpu_memory_utilization="${GPU_MEMORY_UTILIZATION:-$default_memory}"
-tool_parser="${TOOL_CALL_PARSER:-qwen3_xml}"
-reasoning_parser="${REASONING_PARSER:-qwen3}"
-
-if [[ ! -x "$vllm_bin" ]]; then
-  echo "vLLM not found at $vllm_bin. Run ./scripts/install-vllm-metal.sh first." >&2
+vllm="${VLLM_BIN:-$HOME/.venv-vllm-metal/bin/vllm}"
+if [[ ! -x "$vllm" ]]; then
+  echo "vLLM Metal not found at $vllm" >&2
   exit 1
 fi
 
-echo "Profile:              $profile"
-echo "Checkpoint:           $model_id"
-echo "Revision:             ${model_revision:-latest}"
-echo "Served model:         $served_name"
-echo "Endpoint:             http://$host:$port"
-echo "Maximum context:      $max_model_len"
-echo "Concurrent sequences: $max_num_seqs"
-echo "Batched tokens:       $max_num_batched_tokens"
-echo "Memory utilization:   $gpu_memory_utilization"
-echo "Tool parser:          $tool_parser"
-echo "Reasoning parser:     $reasoning_parser"
+model="mlx-community/Qwen3.8-27B-4bit"
+revision="3e6447f082e89cc7f0bc6e5441afd38dfce760ff"
 
-export VLLM_METAL_USE_PAGED_ATTENTION="${VLLM_METAL_USE_PAGED_ATTENTION:-1}"
-export VLLM_METAL_MEMORY_FRACTION="${VLLM_METAL_MEMORY_FRACTION:-auto}"
-export VLLM_METAL_GDN_LAZY_KERNELS="${VLLM_METAL_GDN_LAZY_KERNELS:-1}"
-export VLLM_METAL_DECODE_PIPELINE="${VLLM_METAL_DECODE_PIPELINE:-1}"
+export VLLM_METAL_USE_PAGED_ATTENTION=1
+export VLLM_METAL_MEMORY_FRACTION=auto
+export VLLM_METAL_GDN_LAZY_KERNELS=1
+export VLLM_METAL_DECODE_PIPELINE=1
 
-args=(serve "$model_id")
-if [[ -n "$model_revision" ]]; then
-  args+=(--revision "$model_revision")
-fi
-args+=(
-  --served-model-name "$served_name" \
-  --host "$host" \
-  --port "$port" \
-  --max-model-len "$max_model_len" \
-  --max-num-seqs "$max_num_seqs" \
-  --max-num-batched-tokens "$max_num_batched_tokens" \
-  --gpu-memory-utilization "$gpu_memory_utilization" \
+echo "Starting $model: $profile context, $sequences sequence(s), batch $batch"
+
+exec "$vllm" serve "$model" \
+  --revision "$revision" \
+  --served-model-name qwen3.8-27b \
+  --host 127.0.0.1 \
+  --port 8000 \
+  --max-model-len "$context" \
+  --max-num-seqs "$sequences" \
+  --max-num-batched-tokens "$batch" \
+  --gpu-memory-utilization 0.75 \
   --enable-auto-tool-choice \
-  --tool-call-parser "$tool_parser" \
-  --reasoning-parser "$reasoning_parser"
-)
-
-exec "$vllm_bin" "${args[@]}"
+  --tool-call-parser qwen3_xml \
+  --reasoning-parser qwen3
