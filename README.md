@@ -24,6 +24,18 @@ The first server start downloads the model. To download it ahead of time:
 
 This uses Hugging Face's normal user cache, usually `~/.cache/huggingface/hub`. Model files are not stored in this repository.
 
+Download the pinned Froggeric v22.1 chat template:
+
+```bash
+~/.venv-vllm-metal/bin/hf download \
+  froggeric/Qwen-Fixed-Chat-Templates \
+  chat_template.jinja \
+  --revision 7126c90ca63673c674bae367f8ca23e084f50fcf \
+  --local-dir ~/.cache/qwen3.8-vllm-metal/froggeric-v22.1
+```
+
+`serve.sh` uses this cached template by default. It is not copied into the repository. To test another template, set `CHAT_TEMPLATE=/path/to/chat_template.jinja`.
+
 ## Start
 
 Choose the context size directly:
@@ -102,5 +114,6 @@ ln -s "$PWD/skills/run-qwen38-vllm-metal" ~/.codex/skills/run-qwen38-vllm-metal
 - [vLLM Metal configuration](https://docs.vllm.ai/projects/vllm-metal/en/latest/configuration/)
 - [Supported model matrix](https://github.com/vllm-project/vllm-metal/blob/main/docs/supported_models.md)
 - [Qwen3.8 27B 4-bit checkpoint](https://huggingface.co/mlx-community/Qwen3.8-27B-4bit)
+- [Froggeric Qwen fixed chat templates](https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates/tree/7126c90ca63673c674bae367f8ca23e084f50fcf)
 
-MIT licensed. Model weights and dependencies retain their own licenses.
+MIT licensed. The Froggeric template is Apache-2.0; model weights and dependencies retain their own licenses.

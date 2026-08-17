@@ -23,6 +23,13 @@ fi
 
 model="mlx-community/Qwen3.8-27B-4bit"
 revision="3e6447f082e89cc7f0bc6e5441afd38dfce760ff"
+chat_template="${CHAT_TEMPLATE:-$HOME/.cache/qwen3.8-vllm-metal/froggeric-v22.1/chat_template.jinja}"
+
+if [[ ! -f "$chat_template" ]]; then
+  echo "Froggeric v22.1 chat template not found at $chat_template" >&2
+  echo "Download it with the pinned command in README.md, or set CHAT_TEMPLATE." >&2
+  exit 1
+fi
 
 export VLLM_METAL_USE_PAGED_ATTENTION=1
 export VLLM_METAL_MEMORY_FRACTION=auto
@@ -30,6 +37,7 @@ export VLLM_METAL_GDN_LAZY_KERNELS=1
 export VLLM_METAL_DECODE_PIPELINE=1
 
 echo "Starting $model: $profile context, $sequences sequence(s), batch $batch"
+echo "Chat template: $chat_template"
 
 exec "$vllm" serve "$model" \
   --revision "$revision" \
@@ -40,6 +48,7 @@ exec "$vllm" serve "$model" \
   --max-num-seqs "$sequences" \
   --max-num-batched-tokens "$batch" \
   --gpu-memory-utilization 0.75 \
+  --chat-template "$chat_template" \
   --enable-auto-tool-choice \
   --tool-call-parser qwen3_xml \
   --reasoning-parser qwen3
